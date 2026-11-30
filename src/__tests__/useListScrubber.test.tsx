@@ -83,6 +83,17 @@ it("useListScrubber calls the list's own handlers after its own", async () => {
 // Native sends no end for it, so the list's JS side would eat every tap; an animated 1 pt scroll sends a
 // momentum end
 describe('a list drag left open by the thumb', () => {
+  // React Native's Jest preset reports version 1000.0.0 (its main branch, which ends a cancelled drag
+  // itself); these cases are for a React Native below 0.89
+  let constants: jest.SpyInstance;
+  beforeEach(() => {
+    const real = Platform.constants;
+    constants = jest
+      .spyOn(Platform, 'constants', 'get')
+      .mockReturnValue({ ...real, reactNativeVersion: { major: 0, minor: 88, patch: 1 } } as never);
+  });
+  afterEach(() => constants.mockRestore());
+
   async function dragged({
     y = 500,
     content = 12000,
@@ -169,6 +180,22 @@ describe('a list drag left open by the thumb', () => {
     const ios = await dragged();
     ios.end();
     expect(ios.calls()).toEqual([]);
+  });
+
+  it('only below React Native 0.89, whose ScrollView ends a cancelled drag itself', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const nudges = async (reactNativeVersion?: object) => {
+      constants.mockReturnValue({ ...Platform.constants, reactNativeVersion } as never);
+      const list = await dragged();
+      list.end();
+      return list.calls().length > 0;
+    };
+    expect(await nudges({ major: 0, minor: 88, patch: 1 })).toBe(true);
+    expect(await nudges({ major: 0, minor: 89, patch: 0, prerelease: 'rc.0' })).toBe(false);
+    expect(await nudges({ major: 0, minor: 90, patch: 0 })).toBe(false);
+    expect(await nudges({ major: 1, minor: 0, patch: 0 })).toBe(false);
+    expect(await nudges(undefined)).toBe(true); // no version reported: as before
+    os.restore();
   });
 });
 

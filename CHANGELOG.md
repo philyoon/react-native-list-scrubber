@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- On Android with React Native 0.89 or later, the list no longer moves 1 pt and back after a thumb drag that
+  began while it coasted: React Native's ScrollView now ends such a drag itself, so 0.5.6's fix for lost taps
+  isn't needed there.
+
 ## 0.5.6
 
 On Android, taps on rows work again right after a thumb drag that began while the list still coasted.

@@ -289,12 +289,14 @@ export function useListScrubber<
   // the fling's momentum end), so its JS side still counts the stopped fling as moving and takes every tap on
   // a row for itself, until a finger scroll ends. An animated scroll sends a real momentum begin and end, so
   // once the drag is over with a list drag or momentum left open, the list moves 1 pt off and animates back
-  // (a momentum still running then just ends twice). The cause is React Native's (ReactScrollView handles
-  // only ACTION_UP); remove this when its ScrollView ends a cancelled drag
+  // (a momentum still running then just ends twice). The cause is React Native's: ReactScrollView handled
+  // only ACTION_UP until 0.89 (react-native#59286), so this runs only below it; remove it once the lowest
+  // supported React Native is 0.89
+  const nudgeAfterDrag = Platform.OS === 'android' && !scrollViewEndsCancelledDrag();
   useAnimatedReaction(
     () => isDragging.get(),
     (dragging, was) => {
-      if (!was || dragging || Platform.OS !== 'android') return;
+      if (!was || dragging || !nudgeAfterDrag) return;
       if (!listDragOpen.get() && !momentumOpen.get()) return;
       listDragOpen.set(false);
       momentumOpen.set(false);
@@ -642,6 +644,12 @@ function hideTopBar(
 }
 
 function ignore() {}
+
+/** Whether React Native's Android ScrollView ends a drag whose touch is cancelled: 0.89 and later */
+function scrollViewEndsCancelledDrag() {
+  const version = Platform.constants?.reactNativeVersion;
+  return version != null && (version.major > 0 || version.minor >= 89);
+}
 
 /**
  * A worklet hook's dependency array, on the web only: there, without Reanimated's Babel plugin, it's what
