@@ -1,14 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.5.6
+
+On Android, taps on rows work again right after a thumb drag that began while the list still coasted.
+
+### Upgrading from 0.5.5
+
+No code needs to change.
 
 ### Fixed
 
 - On Android, taps on the list's rows no longer do nothing after a thumb drag that began while the list still
   coasted from a flick. When the list takes such a touch to stop its fling, the thumb's drag cancels it, and
   React Native's ScrollView sends no end for a cancelled drag: its JS side kept counting the fling as moving
-  and took every tap for itself, until a finger scroll ended. When a thumb drag ends with such a list drag
-  left open, the list now moves 1 pt off and animates back, which ends it.
+  and took every tap for itself, until a finger scroll ended. When a thumb drag ends with such a list drag or
+  its fling left open, the list now moves 1 pt off and animates back, which ends it.
 
 ## 0.5.5
 
