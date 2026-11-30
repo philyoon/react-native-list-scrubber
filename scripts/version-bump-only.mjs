@@ -1,6 +1,6 @@
-// Prints "true" when the changes from BASE to HEAD only bump the version (package.json's and package-lock.json's
-// "version" fields) or edit CHANGELOG.md, as a release pull request does; else "false". Native e2e skips such
-// changes: they can't change what the app does, and its jobs take about 50 min.
+// Prints "true" when the changes from BASE to HEAD only bump the version (the "version" fields of package.json
+// and package-lock.json) or edit CHANGELOG.md, as a release pull request does; else "false". Native e2e skips
+// such changes: they can't change what the app does, and its jobs take about 50 min.
 //   node scripts/version-bump-only.mjs <base> [head]    git revisions; head defaults to HEAD
 import { execFileSync } from 'node:child_process';
 
