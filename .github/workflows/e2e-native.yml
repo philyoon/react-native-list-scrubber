@@ -30,10 +30,30 @@ env:
   # fails both times. Every run's Maestro output stays in ~/.maestro/tests for the artifact.
   E2E_RETRIES: 1
 jobs:
+  # A pull request that only bumps the version or edits CHANGELOG.md (a release's) skips the jobs below: it can't
+  # change what the app does, and they take about 50 min
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: check
+        if: github.event_name == 'pull_request'
+        run:
+          echo "skip=$(node scripts/version-bump-only.mjs ${{ github.event.pull_request.base.sha }})" >>
+          "$GITHUB_OUTPUT"
+
   # iOS in one job: it builds the app, then runs every flow on it. macOS runners are scarce (GitHub runs at most 5
   # at a time per account), and separate test jobs waited minutes for one, then spent about 6 min each on setup.
   # The simulator boots while the app builds.
   ios:
+    needs: changes
+    if: needs.changes.outputs.skip != 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -131,6 +151,8 @@ jobs:
           path: ~/.maestro/tests
 
   android-build:
+    needs: changes
+    if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
