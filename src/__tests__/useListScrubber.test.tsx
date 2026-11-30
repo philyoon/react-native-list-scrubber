@@ -83,7 +83,13 @@ it("useListScrubber calls the list's own handlers after its own", async () => {
 // Native sends no end for it, so the list's JS side would eat every tap; an animated 1 pt scroll sends a
 // momentum end
 describe('a list drag left open by the thumb', () => {
-  async function dragged({ y = 500, content = 12000, endDrag = false } = {}) {
+  async function dragged({
+    y = 500,
+    content = 12000,
+    beginDrag = true,
+    endDrag = false,
+    momentum = '',
+  } = {}) {
     const hook = await renderHook(() => useListScrubber());
     await act(() => {
       hook.result.current.listProps.onLayout({ nativeEvent: { layout: { height: 600 } } } as never);
@@ -92,9 +98,13 @@ describe('a list drag left open by the thumb', () => {
     const handlers = hook.result.current.listProps.onScroll as unknown as {
       onBeginDrag: () => void;
       onEndDrag: (e: unknown) => void;
+      onMomentumBegin: () => void;
+      onMomentumEnd: () => void;
     } & ((e: unknown) => void);
-    handlers.onBeginDrag();
+    if (beginDrag) handlers.onBeginDrag();
     if (endDrag) handlers.onEndDrag({ velocity: { y: 0 } });
+    if (momentum.includes('begin')) handlers.onMomentumBegin();
+    if (momentum.includes('end')) handlers.onMomentumEnd();
     handlers({ contentOffset: { y } });
     // The hook's reactions, from the end: the drag's, the visibility's, then this one
     const reaction = mockReactions.at(-3)!;
@@ -121,6 +131,17 @@ describe('a list drag left open by the thumb', () => {
     os.restore();
   });
 
+  it('also for a momentum left open with no drag reported (the list got the touch without intercepting it)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const list = await dragged({ beginDrag: false, momentum: 'begin' });
+    list.end();
+    expect(list.calls()).toEqual([
+      [0, 499, false],
+      [0, 500, true],
+    ]);
+    os.restore();
+  });
+
   it('at the very top, off downwards', async () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     const list = await dragged({ y: 0 });
@@ -132,11 +153,14 @@ describe('a list drag left open by the thumb', () => {
     os.restore();
   });
 
-  it('not when the list ended its drag, nor on a list that cannot scroll 1 pt, nor on iOS', async () => {
+  it('not when the list ended its drag and momentum, nor on a list that cannot scroll 1 pt, nor on iOS', async () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     const ended = await dragged({ endDrag: true });
     ended.end();
     expect(ended.calls()).toEqual([]);
+    const coasted = await dragged({ endDrag: true, momentum: 'begin end' });
+    coasted.end();
+    expect(coasted.calls()).toEqual([]);
     const short = await dragged({ y: 0, content: 600 });
     short.end();
     expect(short.calls()).toEqual([]);
