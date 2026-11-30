@@ -79,6 +79,74 @@ it("useListScrubber calls the list's own handlers after its own", async () => {
   expect(result.current.scrubberProps.contentHeight.get()).toBe(12000);
 });
 
+// Android: the thumb's drag cancelled a drag the list began (it took the touch to stop a fling), and React
+// Native sends no end for it, so the list's JS side would eat every tap; an animated 1 pt scroll sends a
+// momentum end
+describe('a list drag left open by the thumb', () => {
+  async function dragged({ y = 500, content = 12000, endDrag = false } = {}) {
+    const hook = await renderHook(() => useListScrubber());
+    await act(() => {
+      hook.result.current.listProps.onLayout({ nativeEvent: { layout: { height: 600 } } } as never);
+      hook.result.current.listProps.onContentSizeChange(390, content);
+    });
+    const handlers = hook.result.current.listProps.onScroll as unknown as {
+      onBeginDrag: () => void;
+      onEndDrag: (e: unknown) => void;
+    } & ((e: unknown) => void);
+    handlers.onBeginDrag();
+    if (endDrag) handlers.onEndDrag({ velocity: { y: 0 } });
+    handlers({ contentOffset: { y } });
+    // The hook's reactions, from the end: the drag's, the visibility's, then this one
+    const reaction = mockReactions.at(-3)!;
+    mockScrollTo.mockClear();
+    return {
+      start: () => reaction.react(true, false),
+      end: () => reaction.react(false, true),
+      calls: () => mockScrollTo.mock.calls.map((c) => c.slice(1)),
+    };
+  }
+
+  it('on Android, when the thumb lets go, moves the list 1 pt off and animates it back', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const list = await dragged();
+    list.start();
+    expect(list.calls()).toEqual([]); // not while the thumb drags
+    list.end();
+    expect(list.calls()).toEqual([
+      [0, 499, false],
+      [0, 500, true],
+    ]);
+    list.end(); // once: the drag is closed now
+    expect(list.calls()).toHaveLength(2);
+    os.restore();
+  });
+
+  it('at the very top, off downwards', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const list = await dragged({ y: 0 });
+    list.end();
+    expect(list.calls()).toEqual([
+      [0, 1, false],
+      [0, 0, true],
+    ]);
+    os.restore();
+  });
+
+  it('not when the list ended its drag, nor on a list that cannot scroll 1 pt, nor on iOS', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const ended = await dragged({ endDrag: true });
+    ended.end();
+    expect(ended.calls()).toEqual([]);
+    const short = await dragged({ y: 0, content: 600 });
+    short.end();
+    expect(short.calls()).toEqual([]);
+    os.restore();
+    const ios = await dragged();
+    ios.end();
+    expect(ios.calls()).toEqual([]);
+  });
+});
+
 describe('useListScrubber({ sections })', () => {
   const sections = [
     { offset: 0, label: 'A' },
@@ -596,8 +664,9 @@ describe('useListScrubber({ topBar })', () => {
       scroll(60);
       expect(await visible()).toBe(40);
       await content(660); // e.g. a search leaves a few rows
-      // The hook's reaction to whether the bar stays in place (before the visibility's and the drag's)
-      const reaction = mockReactions.at(-3)!;
+      // The hook's reaction to whether the bar stays in place (before the Android repair's, the visibility's
+      // and the drag's)
+      const reaction = mockReactions.at(-4)!;
       await act(async () => reaction.react(reaction.prepare(), false));
       expect(mockTimings.at(-1)).toMatchObject({ to: 0 }); // nothing hidden: slides back in
       // Only when it starts staying in place, not again while it does

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- On Android, taps on the list's rows no longer do nothing after a thumb drag that began while the list still
+  coasted from a flick. When the list takes such a touch to stop its fling, the thumb's drag cancels it, and
+  React Native's ScrollView sends no end for a cancelled drag: its JS side kept counting the fling as moving
+  and took every tap for itself, until a finger scroll ended. When a thumb drag ends with such a list drag
+  left open, the list now moves 1 pt off and animates back, which ends it.
+
 ## 0.5.5
 
 On Android with Gesture Handler 3, grabbing a thumb that sits outside the scrubber's box no longer fails while
