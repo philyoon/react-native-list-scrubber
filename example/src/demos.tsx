@@ -402,16 +402,28 @@ const LINES = Array.from({ length: 1200 }, (_, i) => i + 1);
 function TranscriptDemo() {
   const colors = useColors();
   const scrubber = useListScrubber({});
+  // A tap on a line selects it, as a player seeks to it (the e2e checks that taps reach lines after a drag)
+  const [selected, setSelected] = useState(0);
   return (
     <>
       <Animated.ScrollView {...scrubber.scrollViewProps}>
         {LINES.map((n) => (
-          <View key={n} style={{ height: LINE, paddingHorizontal: 20, paddingVertical: 10 }}>
+          <Pressable
+            key={n}
+            onPress={() => setSelected(n)}
+            accessibilityState={{ selected: n === selected }}
+            style={{
+              height: LINE,
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+              backgroundColor: n === selected ? colors.header : undefined,
+            }}
+          >
             <Text numberOfLines={3} style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>
               <Text style={{ fontWeight: '700' }}>Line {n}</Text>{' '}
               {LOREM.repeat(3).slice((n * 37) % 120, ((n * 37) % 120) + 170)}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </Animated.ScrollView>
       <View style={styles.inset} pointerEvents="box-none">
@@ -447,7 +459,11 @@ export const DEMOS: { name: string; hint: string; Component: ComponentType }[] =
   { name: 'FlashList', hint: 'Positions are estimates until rows are measured', Component: FlashListDemo },
   { name: 'Legend List', hint: '4,000 entries by month, exact sizes', Component: LegendListDemo },
   { name: 'ScrollView', hint: '60 chapters', Component: ScrollViewDemo },
-  { name: 'Transcript', hint: '1,200 lines, the thumb in the margin beside them', Component: TranscriptDemo },
+  {
+    name: 'Transcript',
+    hint: '1,200 lines to tap, the thumb in the margin beside them',
+    Component: TranscriptDemo,
+  },
   { name: 'Index', hint: 'Tap a letter to jump: scrollToSection', Component: IndexDemo },
   { name: 'Collapsible', hint: 'A top bar that slides away as you scroll', Component: CollapsibleDemo },
 ];
