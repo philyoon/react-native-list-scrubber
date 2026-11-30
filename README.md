@@ -500,7 +500,8 @@ list still coasts. That's Gesture Handler 2 with the thumb outside the box the s
 the touch to the list as well, the coasting list takes it to stop its fling, and Gesture Handler 2 cancels the
 drag. With Gesture Handler 3 the scrubber uses its newer gesture API, which the list can't cancel. On Gesture
 Handler 2, keep the thumb inside the scrubber's box, or end the list before the thumb's column (e.g. a
-`marginRight` on the list as wide as the margin the thumb sits in).
+`marginRight` on the list as wide as the margin the thumb sits in). In 0.5.5 and earlier, taps on rows could
+also do nothing after such a drag, until a finger scroll; update the package if you see that.
 
 **The bubble or the pinned header shows the wrong section.** The `offset`s don't match where the sections
 really are. Item separators must be counted in the row heights, and `listHeaderHeight` is your own list
@@ -621,8 +622,9 @@ on a fresh device, so each flow only waits for the app. The flows in `example/e2
 largest text size, which the scripts set on the device first and restore afterwards.
 
 One check isn't a Maestro flow: `example/e2e/coasting.sh` (Android only) grabs the thumb while the list still
-coasts from a flick, which Maestro can't do (each of its swipes takes seconds, longer than a fling). It drives
-the emulator with adb, and `e2e.sh` runs it after the flows.
+coasts from a flick, which Maestro can't do (each of its swipes takes seconds, longer than a fling), and then
+checks that a tap after such a drag still selects a line. It drives the emulator with adb, and `e2e.sh` runs
+it after the flows.
 
 ### Web tests
 

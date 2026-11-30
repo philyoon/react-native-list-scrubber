@@ -207,6 +207,10 @@ export function useListScrubber<
   const hiddenAtTouch = useSharedValue(0);
   /** A finger or the momentum it left moves the list */
   const touchMoving = useSharedValue(false);
+  /** The list reported a drag beginning and not yet its end */
+  const listDragOpen = useSharedValue(false);
+  /** The list reported a momentum beginning and not yet its end */
+  const momentumOpen = useSharedValue(false);
   /** Where a scroll the hook started from code (snap, scrollToOffset, hide()) is going; NaN when none is */
   const codeScroll = useSharedValue(NaN);
   // Snap: when a touch scroll ends with the bar partly shown, the list scrolls the rest of the way, so the
@@ -254,24 +258,54 @@ export function useListScrubber<
         userOnScroll?.(e);
       },
       onBeginDrag: () => {
+        listDragOpen.set(true);
         touchMoving.set(true);
         codeScroll.set(NaN);
         hiddenAtTouch.set(barHidden.get());
         if (snap) touchScrolling.set(true);
       },
       onEndDrag: (e) => {
+        listDragOpen.set(false);
         if (e.velocity?.y) return;
         touchMoving.set(false);
         settle();
       },
       // iOS bounces back from an overscroll as momentum, even after a lift with no velocity
-      onMomentumBegin: () => touchMoving.set(true),
+      onMomentumBegin: () => {
+        momentumOpen.set(true);
+        touchMoving.set(true);
+      },
       onMomentumEnd: () => {
+        momentumOpen.set(false);
         touchMoving.set(false);
         settle();
       },
     },
     webDeps([userOnScroll, barHeight, snap, barFixed, revealMs]),
+  );
+  // Android: a list still coasting can take the thumb's touch to stop its fling, and the thumb's drag then
+  // cancels that touch. React Native's ScrollView sends no drag end or momentum end for a cancelled touch
+  // (and when the touch reaches it without its intercepting, not even a drag begin; the touch still stops
+  // the fling's momentum end), so its JS side still counts the stopped fling as moving and takes every tap on
+  // a row for itself, until a finger scroll ends. An animated scroll sends a real momentum begin and end, so
+  // once the drag is over with a list drag or momentum left open, the list moves 1 pt off and animates back
+  // (a momentum still running then just ends twice). The cause is React Native's (ReactScrollView handles
+  // only ACTION_UP); remove this when its ScrollView ends a cancelled drag
+  useAnimatedReaction(
+    () => isDragging.get(),
+    (dragging, was) => {
+      if (!was || dragging || Platform.OS !== 'android') return;
+      if (!listDragOpen.get() && !momentumOpen.get()) return;
+      listDragOpen.set(false);
+      momentumOpen.set(false);
+      touchScrolling.set(false); // not a touch scroll: snap after the drag is the reaction above's
+      const y = scrollY.get();
+      const maxScroll = contentHeight.get() - viewportHeight.get();
+      const off = y >= 1 ? y - 1 : y + 1;
+      if (off > maxScroll) return; // a list that can't scroll 1 pt has no fling to have stopped
+      scrollTo(listRef, 0, off, false);
+      scrollListTo(listRef, codeScroll, off, y, true);
+    },
   );
   // onVisibilityChange: called when the bar ends up shown or hidden in full; it starts shown
   const onVisibilityChange = useLatest(options.topBar?.onVisibilityChange ?? ignore);
