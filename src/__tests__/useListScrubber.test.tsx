@@ -108,6 +108,7 @@ describe('a list drag left open by the thumb', () => {
     handlers({ contentOffset: { y } });
     // The hook's reactions, from the end: the drag's, the visibility's, then this one
     const reaction = mockReactions.at(-3)!;
+    expect(reaction.prepare()).toBe(false); // it watches the thumb's drag, not dragging yet
     mockScrollTo.mockClear();
     return {
       start: () => reaction.react(true, false),
