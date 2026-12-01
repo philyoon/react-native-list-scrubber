@@ -90,7 +90,8 @@ Releases are published by the Release workflow (`.github/workflows/release.yml`)
 npm trusts that workflow, so there's no npm token to store.
 
 1. Set `version` in `package.json`, and turn `## Unreleased` in `CHANGELOG.md` into `## <version>`.
-2. Merge that to `main`.
+2. Merge that to `main`. A pull request with only those changes skips the native e2e jobs (they test the same
+   code as `main`'s last run).
 3. Tag it: `git tag v<version> && git push origin v<version>`. The workflow checks that the tag matches
    `package.json` and that `CHANGELOG.md` has notes for it, runs the checks, publishes to npm with provenance,
    and creates the GitHub Release with those notes.
